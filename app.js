@@ -6,7 +6,13 @@ let searchText = '';
 let editingTaskId = null; // Stores the ID of the task currently being edited inline
 
 // App version (bump when shipping new features)
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.3.0';
+
+// JSONBin.io cloud sync
+const JSONBIN_BASE = 'https://api.jsonbin.io/v3';
+const SYNC_DEBOUNCE_MS = 2500; // wait this long after the last change before auto-pushing
+let syncPushTimer = null;
+let isApplyingRemote = false; // guard: prevents auto-pull → save → auto-push loop
 
 // Ukrainian Localization Constants
 const MONTHS_GENITIVE_UA = [
@@ -28,6 +34,8 @@ document.addEventListener("DOMContentLoaded", () => {
     checkSnoozedTasks(); // Check if any snoozed tasks need to be unsnoozed
     renderTasks();
     setupEventListeners();
+    // Auto-pull latest from cloud on app open (if sync is configured)
+    autoPullFromCloud();
 });
 
 // ===== Theme (light / dark) =====
@@ -120,6 +128,295 @@ function importTasks(file) {
     reader.readAsText(file);
 }
 
+// ===== JSONBin.io Cloud Sync =====
+function getSyncConfig() {
+    return {
+        apiKey: localStorage.getItem("bento_sync_key") || "",
+        binId: localStorage.getItem("bento_sync_bin") || "",
+        lastSync: localStorage.getItem("bento_sync_last") || ""
+    };
+}
+
+function saveSyncConfig({ apiKey, binId, lastSync }) {
+    if (apiKey !== undefined) {
+        if (apiKey) localStorage.setItem("bento_sync_key", apiKey);
+        else localStorage.removeItem("bento_sync_key");
+    }
+    if (binId !== undefined) {
+        if (binId) localStorage.setItem("bento_sync_bin", binId);
+        else localStorage.removeItem("bento_sync_bin");
+    }
+    if (lastSync !== undefined) {
+        if (lastSync) localStorage.setItem("bento_sync_last", lastSync);
+        else localStorage.removeItem("bento_sync_last");
+    }
+}
+
+function setSyncStatus(message, type) {
+    const el = document.getElementById("sync-status");
+    if (!el) return;
+    el.textContent = message;
+    el.className = "settings-sync-status" + (type ? " " + type : "");
+}
+
+function formatSyncTime(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    const date = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    return `${date} о ${time}`;
+}
+
+function renderSyncStatus() {
+    const { apiKey, binId, lastSync } = getSyncConfig();
+    if (!apiKey) {
+        setSyncStatus("Не налаштовано — введіть API ключ", "");
+        return;
+    }
+    if (!binId) {
+        setSyncStatus("Натисніть «Завантажити в хмару», щоб створити новий bin", "");
+        return;
+    }
+    if (lastSync) {
+        setSyncStatus("Остання синхронізація: " + formatSyncTime(lastSync), "success");
+    } else {
+        setSyncStatus("Налаштовано, ще не синхронізовано", "");
+    }
+}
+
+async function pushToCloud() {
+    // Read inputs (and save to localStorage)
+    const apiKeyInput = document.getElementById("sync-api-key");
+    const binIdInput = document.getElementById("sync-bin-id");
+    const apiKey = (apiKeyInput && apiKeyInput.value.trim()) || "";
+    let binId = (binIdInput && binIdInput.value.trim()) || "";
+
+    if (!apiKey) {
+        setSyncStatus("Введіть API ключ", "error");
+        return;
+    }
+
+    saveSyncConfig({ apiKey, binId });
+    setSyncStatus("Завантажую в хмару...", "loading");
+
+    const payload = {
+        version: 1,
+        updatedAt: new Date().toISOString(),
+        tasks: tasks
+    };
+
+    try {
+        let res;
+        if (!binId) {
+            // Create new private bin
+            res = await fetch(`${JSONBIN_BASE}/b`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-Master-Key": apiKey,
+                    "X-Bin-Private": "true",
+                    "X-Bin-Name": "Bento Tasks"
+                },
+                body: JSON.stringify(payload)
+            });
+        } else {
+            // Update existing bin
+            res = await fetch(`${JSONBIN_BASE}/b/${binId}`, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-Master-Key": apiKey
+                },
+                body: JSON.stringify(payload)
+            });
+        }
+
+        if (!res.ok) {
+            const text = await res.text();
+            throw new Error(`HTTP ${res.status}: ${text || res.statusText}`);
+        }
+
+        const data = await res.json();
+
+        // If we created a new bin, capture its ID
+        if (!binId) {
+            binId = data.metadata && data.metadata.id ? data.metadata.id : "";
+            if (binIdInput) binIdInput.value = binId;
+        }
+
+        const nowIso = new Date().toISOString();
+        saveSyncConfig({ binId, lastSync: nowIso });
+        setSyncStatus(`Збережено в хмару (${tasks.length} зав.). ${formatSyncTime(nowIso)}`, "success");
+    } catch (err) {
+        console.error("Push error:", err);
+        setSyncStatus("Помилка: " + err.message, "error");
+    }
+}
+
+async function pullFromCloud() {
+    const apiKeyInput = document.getElementById("sync-api-key");
+    const binIdInput = document.getElementById("sync-bin-id");
+    const apiKey = (apiKeyInput && apiKeyInput.value.trim()) || "";
+    const binId = (binIdInput && binIdInput.value.trim()) || "";
+
+    if (!apiKey || !binId) {
+        setSyncStatus("Введіть і API ключ, і Bin ID", "error");
+        return;
+    }
+
+    if (!confirm("Це замінить ваш поточний список завдань тими, що в хмарі. Продовжити?")) {
+        return;
+    }
+
+    saveSyncConfig({ apiKey, binId });
+    setSyncStatus("Завантажую з хмари...", "loading");
+
+    try {
+        const res = await fetch(`${JSONBIN_BASE}/b/${binId}/latest`, {
+            headers: { "X-Master-Key": apiKey }
+        });
+
+        if (!res.ok) {
+            const text = await res.text();
+            throw new Error(`HTTP ${res.status}: ${text || res.statusText}`);
+        }
+
+        const data = await res.json();
+        const record = data.record;
+        // Accept either {tasks: [...]} or plain array
+        const incoming = Array.isArray(record) ? record : record.tasks;
+
+        if (!Array.isArray(incoming)) {
+            throw new Error("Невірний формат у хмарі");
+        }
+
+        tasks = incoming.map(normalizeImportedTask);
+        saveTasks();
+        checkSnoozedTasks();
+        renderTasks();
+
+        const nowIso = new Date().toISOString();
+        saveSyncConfig({ lastSync: nowIso });
+        setSyncStatus(`Завантажено ${tasks.length} зав. з хмари. ${formatSyncTime(nowIso)}`, "success");
+    } catch (err) {
+        console.error("Pull error:", err);
+        setSyncStatus("Помилка: " + err.message, "error");
+    }
+}
+
+// ===== Auto Sync (background, debounced) =====
+
+// Update the small dot indicator in the card header
+function setSyncIndicator(state, message) {
+    const el = document.getElementById("sync-indicator");
+    if (!el) return;
+    el.className = "sync-indicator " + state;
+
+    const titles = {
+        idle: "Синхронізовано з хмарою",
+        pending: "Очікую змін перед синхронізацією...",
+        syncing: "Синхронізую...",
+        error: "Помилка синхронізації" + (message ? ": " + message : ""),
+        disabled: "Синхронізація не налаштована"
+    };
+    el.title = titles[state] || "";
+}
+
+// Debounced auto-push: every saveTasks() resets the timer.
+// After SYNC_DEBOUNCE_MS of inactivity, push goes through.
+function scheduleAutoSync() {
+    // Don't push while we're applying a remote update (prevents pull→save→push loop)
+    if (isApplyingRemote) return;
+
+    const { apiKey, binId } = getSyncConfig();
+    if (!apiKey || !binId) {
+        setSyncIndicator("disabled");
+        return;
+    }
+
+    if (syncPushTimer) clearTimeout(syncPushTimer);
+    setSyncIndicator("pending");
+    syncPushTimer = setTimeout(() => {
+        syncPushTimer = null;
+        autoPushToCloud();
+    }, SYNC_DEBOUNCE_MS);
+}
+
+// Silent push triggered by the debounce timer.
+// Reports state via the dot indicator, NOT via the modal status text.
+async function autoPushToCloud() {
+    const { apiKey, binId } = getSyncConfig();
+    if (!apiKey || !binId) return;
+
+    setSyncIndicator("syncing");
+
+    try {
+        const payload = {
+            version: 1,
+            updatedAt: new Date().toISOString(),
+            tasks: tasks
+        };
+        const res = await fetch(`${JSONBIN_BASE}/b/${binId}`, {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json",
+                "X-Master-Key": apiKey
+            },
+            body: JSON.stringify(payload)
+        });
+        if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+        }
+        saveSyncConfig({ lastSync: new Date().toISOString() });
+        setSyncIndicator("idle");
+    } catch (err) {
+        console.error("Auto-push error:", err);
+        setSyncIndicator("error", err.message);
+    }
+}
+
+// Silent pull on app open. Failures are non-fatal — we just keep local data.
+async function autoPullFromCloud() {
+    const { apiKey, binId } = getSyncConfig();
+    if (!apiKey || !binId) {
+        setSyncIndicator("disabled");
+        return;
+    }
+
+    setSyncIndicator("syncing");
+
+    try {
+        const res = await fetch(`${JSONBIN_BASE}/b/${binId}/latest`, {
+            headers: { "X-Master-Key": apiKey }
+        });
+        if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        const record = data.record;
+        const incoming = Array.isArray(record) ? record : record.tasks;
+
+        if (Array.isArray(incoming)) {
+            // Apply remote → local, but suppress the auto-push trigger
+            isApplyingRemote = true;
+            try {
+                tasks = incoming.map(normalizeImportedTask);
+                localStorage.setItem("bento_tasks", JSON.stringify(tasks));
+                checkSnoozedTasks();
+                renderTasks();
+            } finally {
+                isApplyingRemote = false;
+            }
+        }
+
+        saveSyncConfig({ lastSync: new Date().toISOString() });
+        setSyncIndicator("idle");
+    } catch (err) {
+        console.error("Auto-pull error:", err);
+        setSyncIndicator("error", err.message);
+    }
+}
+
 // Ensure imported tasks have all required fields, generate IDs if missing
 function normalizeImportedTask(t) {
     return {
@@ -155,84 +452,15 @@ function loadTasks() {
             tasks = [];
         }
     } else {
-        // Sample default tasks to make the app look alive immediately
-        const todayStr = getLocalDateString(new Date());
-        
-        // Future dates for sample snoozed tasks
-        const nextWeek = new Date();
-        nextWeek.setDate(nextWeek.getDate() + 7);
-        const nextWeekStr = getLocalDateString(nextWeek);
-
-        const twoWeeksLater = new Date();
-        twoWeeksLater.setDate(twoWeeksLater.getDate() + 14);
-        const twoWeeksLaterStr = getLocalDateString(twoWeeksLater);
-
-        tasks = [
-            {
-                id: "1",
-                title: "Підготувати контент для блогу",
-                notes: "Написати чернетку статті про Bento UI та підготувати зображення.",
-                priority: "high",
-                due: todayStr,
-                completed: false,
-                snoozed: false,
-                status: "todo",
-                recurrence: null
-            },
-            {
-                id: "2",
-                title: "Прогулянка в парку (Mallo Walk)",
-                notes: "Взяти з собою воду.",
-                priority: "low",
-                due: todayStr,
-                completed: false,
-                snoozed: false,
-                status: "in-progress",
-                recurrence: null
-            },
-            {
-                id: "3",
-                title: "Вечеря з друзями",
-                notes: "",
-                priority: "medium",
-                due: todayStr,
-                completed: true,
-                snoozed: false,
-                status: "completed",
-                recurrence: null
-            },
-            {
-                id: "4",
-                title: "Прочитати 2 розділи книги",
-                notes: "Книга 'Атомні звички'.",
-                priority: "medium",
-                due: nextWeekStr,
-                completed: false,
-                snoozed: true,
-                snoozedUntil: nextWeekStr,
-                status: "deferred",
-                recurrence: [1, 3] // Mon, Wed
-            },
-            {
-                id: "5",
-                title: "Оновити підписку на хостинг",
-                notes: "Перевірити баланс картки перед оплатою.",
-                priority: "low",
-                due: twoWeeksLaterStr,
-                completed: false,
-                snoozed: true,
-                snoozedUntil: twoWeeksLaterStr,
-                status: "deferred",
-                recurrence: null
-            }
-        ];
-        saveTasks();
+        // First-time user: start with an empty list
+        tasks = [];
     }
 }
 
-// Save tasks to LocalStorage
+// Save tasks to LocalStorage (and schedule a cloud sync if enabled)
 function saveTasks() {
     localStorage.setItem("bento_tasks", JSON.stringify(tasks));
+    scheduleAutoSync();
 }
 
 // Helper to get local date format YYYY-MM-DD
@@ -601,14 +829,10 @@ function createTaskElement(task) {
     return item;
 }
 
-// Create Empty State HTML
+// Create Empty State HTML (intentionally blank)
 function createEmptyState() {
     const el = document.createElement("div");
     el.className = "empty-state";
-    el.innerHTML = `
-        <div class="empty-state-icon">✨</div>
-        <div class="empty-state-text">Всі справи виконано або немає завдань!</div>
-    `;
     return el;
 }
 
@@ -780,6 +1004,13 @@ function setupEventListeners() {
 
     function openSettings() {
         if (settingsOverlay) settingsOverlay.classList.add("open");
+        // Pre-fill sync inputs from localStorage every time the modal opens
+        const { apiKey, binId } = getSyncConfig();
+        const apiKeyInput = document.getElementById("sync-api-key");
+        const binIdInput = document.getElementById("sync-bin-id");
+        if (apiKeyInput) apiKeyInput.value = apiKey;
+        if (binIdInput) binIdInput.value = binId;
+        renderSyncStatus();
     }
     function closeSettings() {
         if (settingsOverlay) settingsOverlay.classList.remove("open");
@@ -822,6 +1053,40 @@ function setupEventListeners() {
             // Reset so the same file can be re-selected later
             e.target.value = "";
         });
+    }
+
+    // Cloud sync buttons
+    const pushBtn = document.getElementById("btn-sync-push");
+    const pullBtn = document.getElementById("btn-sync-pull");
+    if (pushBtn) pushBtn.addEventListener("click", pushToCloud);
+    if (pullBtn) pullBtn.addEventListener("click", pullFromCloud);
+
+    // Save api key / bin id whenever the user blurs out of the input
+    const apiKeyInput = document.getElementById("sync-api-key");
+    const binIdInput = document.getElementById("sync-bin-id");
+    if (apiKeyInput) {
+        apiKeyInput.addEventListener("change", () => {
+            saveSyncConfig({ apiKey: apiKeyInput.value.trim() });
+            renderSyncStatus();
+            refreshIndicator();
+        });
+    }
+    if (binIdInput) {
+        binIdInput.addEventListener("change", () => {
+            saveSyncConfig({ binId: binIdInput.value.trim() });
+            renderSyncStatus();
+            refreshIndicator();
+        });
+    }
+
+    // Helper: reflect current sync config in the dot indicator
+    function refreshIndicator() {
+        const { apiKey, binId, lastSync } = getSyncConfig();
+        if (!apiKey || !binId) {
+            setSyncIndicator("disabled");
+        } else {
+            setSyncIndicator("idle");
+        }
     }
 }
 

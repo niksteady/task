@@ -76,7 +76,12 @@
                 <div class="bento-card task-manager-card">
                     
                     <div class="card-header">
-                        <span id="task-manager-title" class="card-title">Справи на сьогодні</span>
+                        <div class="card-header-left">
+                            <span id="task-manager-title" class="card-title">Справи на сьогодні</span>
+                            <span class="sync-indicator disabled" id="sync-indicator" title="Синхронізація не налаштована">
+                                <span class="sync-dot"></span>
+                            </span>
+                        </div>
                         <div class="task-filter-tabs">
                             <button class="filter-tab active" data-priority="all">Усі</button>
                             <button class="filter-tab" data-priority="high">Високий</button>
@@ -184,6 +189,38 @@
                         <span class="settings-item-label">Імпортувати завдання</span>
                         <span class="settings-item-value">JSON</span>
                     </button>
+                </div>
+
+                <!-- Cloud sync -->
+                <div class="settings-section">
+                    <span class="settings-section-title">Синхронізація (JSONBin.io)</span>
+
+                    <div class="settings-field">
+                        <label for="sync-api-key">API ключ (X-Master-Key)</label>
+                        <input type="password" id="sync-api-key" placeholder="$2a$10$..." autocomplete="off" spellcheck="false">
+                    </div>
+
+                    <div class="settings-field">
+                        <label for="sync-bin-id">Bin ID <span class="settings-field-hint">(залиш порожнім, щоб створити новий)</span></label>
+                        <input type="text" id="sync-bin-id" placeholder="68a1b2c3d4e5f6..." autocomplete="off" spellcheck="false">
+                    </div>
+
+                    <div class="settings-sync-actions">
+                        <button type="button" class="settings-btn settings-btn-primary" id="btn-sync-push">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                            Завантажити в хмару
+                        </button>
+                        <button type="button" class="settings-btn" id="btn-sync-pull">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                            Завантажити з хмари
+                        </button>
+                    </div>
+
+                    <div class="settings-sync-status" id="sync-status">Не налаштовано</div>
+
+                    <div class="settings-sync-help">
+                        Нема ключа? <a href="https://jsonbin.io" target="_blank" rel="noopener">Зареєструйся на jsonbin.io</a>, у профілі знайди <strong>X-Master-Key</strong> і встав сюди. Ключ зберігається лише у твоєму браузері.
+                    </div>
                 </div>
 
                 <!-- About -->
