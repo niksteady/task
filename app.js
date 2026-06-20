@@ -6,7 +6,7 @@ let searchText = '';
 let editingTaskId = null; // Stores the ID of the task currently being edited inline
 
 // App version (bump when shipping new features)
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.4.0';
 
 // JSONBin.io cloud sync
 const JSONBIN_BASE = 'https://api.jsonbin.io/v3';
@@ -184,20 +184,25 @@ function renderSyncStatus() {
     }
 }
 
-async function pushToCloud() {
-    // Read inputs (and save to localStorage)
+// Create a brand-new private bin. Only available when Bin ID is empty —
+// this guarantees we can't accidentally overwrite an existing bin.
+async function createNewBin() {
     const apiKeyInput = document.getElementById("sync-api-key");
     const binIdInput = document.getElementById("sync-bin-id");
     const apiKey = (apiKeyInput && apiKeyInput.value.trim()) || "";
-    let binId = (binIdInput && binIdInput.value.trim()) || "";
+    const existingBinId = (binIdInput && binIdInput.value.trim()) || "";
 
     if (!apiKey) {
-        setSyncStatus("Введіть API ключ", "error");
+        setSyncStatus("Спочатку введіть API ключ", "error");
+        return;
+    }
+    if (existingBinId) {
+        setSyncStatus("Bin ID вже вказано — створення нового скасовано", "error");
         return;
     }
 
-    saveSyncConfig({ apiKey, binId });
-    setSyncStatus("Завантажую в хмару...", "loading");
+    saveSyncConfig({ apiKey });
+    setSyncStatus("Створюю новий bin...", "loading");
 
     const payload = {
         version: 1,
@@ -206,30 +211,16 @@ async function pushToCloud() {
     };
 
     try {
-        let res;
-        if (!binId) {
-            // Create new private bin
-            res = await fetch(`${JSONBIN_BASE}/b`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "X-Master-Key": apiKey,
-                    "X-Bin-Private": "true",
-                    "X-Bin-Name": "Bento Tasks"
-                },
-                body: JSON.stringify(payload)
-            });
-        } else {
-            // Update existing bin
-            res = await fetch(`${JSONBIN_BASE}/b/${binId}`, {
-                method: "PUT",
-                headers: {
-                    "Content-Type": "application/json",
-                    "X-Master-Key": apiKey
-                },
-                body: JSON.stringify(payload)
-            });
-        }
+        const res = await fetch(`${JSONBIN_BASE}/b`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-Master-Key": apiKey,
+                "X-Bin-Private": "true",
+                "X-Bin-Name": "Bento Tasks"
+            },
+            body: JSON.stringify(payload)
+        });
 
         if (!res.ok) {
             const text = await res.text();
@@ -237,20 +228,25 @@ async function pushToCloud() {
         }
 
         const data = await res.json();
+        const newBinId = data.metadata && data.metadata.id ? data.metadata.id : "";
 
-        // If we created a new bin, capture its ID
-        if (!binId) {
-            binId = data.metadata && data.metadata.id ? data.metadata.id : "";
-            if (binIdInput) binIdInput.value = binId;
-        }
-
+        if (binIdInput) binIdInput.value = newBinId;
         const nowIso = new Date().toISOString();
-        saveSyncConfig({ binId, lastSync: nowIso });
-        setSyncStatus(`Збережено в хмару (${tasks.length} зав.). ${formatSyncTime(nowIso)}`, "success");
+        saveSyncConfig({ binId: newBinId, lastSync: nowIso });
+        setSyncStatus(`Створено новий bin. Авто-синхронізація увімкнена.`, "success");
+        updateCreateBinVisibility();
     } catch (err) {
-        console.error("Push error:", err);
+        console.error("Create bin error:", err);
         setSyncStatus("Помилка: " + err.message, "error");
     }
+}
+
+// Show "Створити новий bin" link only when Bin ID is empty
+function updateCreateBinVisibility() {
+    const btn = document.getElementById("btn-create-bin");
+    const binIdInput = document.getElementById("sync-bin-id");
+    if (!btn || !binIdInput) return;
+    btn.hidden = !!binIdInput.value.trim();
 }
 
 async function pullFromCloud() {
@@ -1011,6 +1007,7 @@ function setupEventListeners() {
         if (apiKeyInput) apiKeyInput.value = apiKey;
         if (binIdInput) binIdInput.value = binId;
         renderSyncStatus();
+        updateCreateBinVisibility();
     }
     function closeSettings() {
         if (settingsOverlay) settingsOverlay.classList.remove("open");
@@ -1056,9 +1053,9 @@ function setupEventListeners() {
     }
 
     // Cloud sync buttons
-    const pushBtn = document.getElementById("btn-sync-push");
+    const createBinBtn = document.getElementById("btn-create-bin");
     const pullBtn = document.getElementById("btn-sync-pull");
-    if (pushBtn) pushBtn.addEventListener("click", pushToCloud);
+    if (createBinBtn) createBinBtn.addEventListener("click", createNewBin);
     if (pullBtn) pullBtn.addEventListener("click", pullFromCloud);
 
     // Save api key / bin id whenever the user blurs out of the input
@@ -1069,6 +1066,7 @@ function setupEventListeners() {
             saveSyncConfig({ apiKey: apiKeyInput.value.trim() });
             renderSyncStatus();
             refreshIndicator();
+            updateCreateBinVisibility();
         });
     }
     if (binIdInput) {
@@ -1076,7 +1074,12 @@ function setupEventListeners() {
             saveSyncConfig({ binId: binIdInput.value.trim() });
             renderSyncStatus();
             refreshIndicator();
+            updateCreateBinVisibility();
         });
+    }
+    // Also update visibility when user is typing (not just on blur)
+    if (binIdInput) {
+        binIdInput.addEventListener("input", updateCreateBinVisibility);
     }
 
     // Helper: reflect current sync config in the dot indicator

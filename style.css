@@ -1237,6 +1237,23 @@ body.dark .composer-date {
     color: var(--text-muted);
 }
 
+.settings-link-btn {
+    align-self: flex-start;
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    text-decoration: underline;
+    cursor: pointer;
+    padding: 4px 0 0;
+    font-family: inherit;
+    font-size: 0.78rem;
+    transition: color 0.15s ease;
+}
+
+.settings-link-btn:hover {
+    color: var(--text-primary);
+}
+
 .settings-sync-actions {
     display: flex;
     gap: 8px;
