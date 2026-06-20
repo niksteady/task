@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Нотатки & Справи — Bento UI</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="apple-touch-icon" href="favicon.svg">
+    <meta name="theme-color" content="#0f172a">
+    <!-- Google Fonts for premium typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="app-container">
+        <div class="bento-grid">
+            
+            <!-- COLUMN 1: LEFT (Sidebar) -->
+            <div class="col-left">
+                
+                <!-- Navigation List Card (Favorites & Quick Toggles) -->
+                <div class="bento-card nav-card">
+                    <span class="nav-title">Швидкий доступ</span>
+                    
+                    <button class="nav-item active" id="btn-show-active">
+                        <span class="nav-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="9" x2="15" y2="9"></line><line x1="9" y1="13" x2="15" y2="13"></line><line x1="9" y1="17" x2="15" y2="17"></line></svg>
+                        </span>
+                        <span>Активні справи</span>
+                        <span class="nav-badge" id="badge-active-count">0</span>
+                    </button>
+
+                    <button class="nav-item" id="btn-show-in-progress">
+                        <span class="nav-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                        </span>
+                        <span>В роботі</span>
+                        <span class="nav-badge" id="badge-in-progress-count">0</span>
+                    </button>
+
+                    <button class="nav-item" id="btn-show-deferred">
+                        <span class="nav-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                        </span>
+                        <span>Відкладені</span>
+                        <span class="nav-badge" id="badge-snoozed-count-nav">0</span>
+                    </button>
+                    
+                    <button class="nav-item" id="btn-show-completed">
+                        <span class="nav-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                        </span>
+                        <span>Виконані</span>
+                        <span class="nav-badge" id="badge-completed-count">0</span>
+                    </button>
+
+                    <div class="nav-divider"></div>
+
+                    <button class="nav-item" id="btn-open-settings">
+                        <span class="nav-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                        </span>
+                        <span>Налаштування</span>
+                    </button>
+
+                    <input type="file" id="import-file-input" accept="application/json,.json" hidden>
+                </div>
+
+            </div>
+            
+            <!-- COLUMN 2: RIGHT (Main Content Task Manager) -->
+            <div class="col-center">
+                <div class="bento-card task-manager-card">
+                    
+                    <div class="card-header">
+                        <span id="task-manager-title" class="card-title">Справи на сьогодні</span>
+                        <div class="task-filter-tabs">
+                            <button class="filter-tab active" data-priority="all">Усі</button>
+                            <button class="filter-tab" data-priority="high">Високий</button>
+                            <button class="filter-tab" data-priority="medium">Середній</button>
+                            <button class="filter-tab" data-priority="low">Низький</button>
+                        </div>
+                    </div>
+
+                    <!-- Add Task Form -->
+                    <form id="add-task-form" class="add-task-form">
+                        <div class="composer-fields">
+                            <input type="text" id="new-task-title" class="composer-title-input" placeholder="Що потрібно зробити?" required>
+                            <textarea id="new-task-notes" class="composer-notes-input" rows="1" placeholder="Додати опис або нотатку (необов'язково)"></textarea>
+                        </div>
+
+                        <div class="composer-toolbar">
+                            <div class="composer-options" id="composer-options">
+                                <label class="composer-control" title="Пріоритет">
+                                    <svg class="composer-control-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
+                                    <select id="new-task-priority" class="composer-select">
+                                        <option value="low">Низький</option>
+                                        <option value="medium" selected>Середній</option>
+                                        <option value="high">Високий</option>
+                                    </select>
+                                </label>
+
+                                <label class="composer-control" title="Виконати до">
+                                    <svg class="composer-control-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                                    <input type="date" id="new-task-due" class="composer-date">
+                                </label>
+
+                                <div class="composer-recurrence" title="Повторювати">
+                                    <svg class="composer-control-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                                    <div class="weekday-selector" id="new-task-recurrence">
+                                        <button type="button" class="weekday-btn" data-day="1" title="Понеділок">Пн</button>
+                                        <button type="button" class="weekday-btn" data-day="2" title="Вівторок">Вт</button>
+                                        <button type="button" class="weekday-btn" data-day="3" title="Середа">Ср</button>
+                                        <button type="button" class="weekday-btn" data-day="4" title="Четвер">Чт</button>
+                                        <button type="button" class="weekday-btn" data-day="5" title="П'ятниця">Пт</button>
+                                        <button type="button" class="weekday-btn" data-day="6" title="Субота">Сб</button>
+                                        <button type="button" class="weekday-btn" data-day="0" title="Неділя">Нд</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button type="button" class="btn-composer-toggle" id="btn-composer-toggle" title="Опції" aria-expanded="false" aria-controls="composer-options">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
+                                <span class="composer-toggle-dot" id="composer-toggle-dot" aria-hidden="true"></span>
+                            </button>
+
+                            <button type="submit" class="btn-add-task">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                                Додати
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Task List Container -->
+                    <div id="task-list" class="task-list">
+                        <!-- Tasks dynamically populated by JS -->
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="modal-overlay" id="settings-modal-overlay">
+        <div class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+            <div class="settings-modal-header">
+                <h3 id="settings-modal-title" class="settings-modal-title">Налаштування</h3>
+                <button class="btn-close-modal" id="btn-close-settings" aria-label="Закрити">×</button>
+            </div>
+
+            <div class="settings-modal-content">
+                <!-- Appearance -->
+                <div class="settings-section">
+                    <span class="settings-section-title">Вигляд</span>
+                    <button class="settings-item" id="btn-toggle-theme">
+                        <span class="settings-item-icon">
+                            <svg class="theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                            <svg class="theme-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+                        </span>
+                        <span class="settings-item-label">Темна тема</span>
+                        <span class="settings-item-value" id="theme-state-label">Вимкнено</span>
+                    </button>
+                </div>
+
+                <!-- Data -->
+                <div class="settings-section">
+                    <span class="settings-section-title">Дані</span>
+                    <button class="settings-item" id="btn-export-tasks">
+                        <span class="settings-item-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                        </span>
+                        <span class="settings-item-label">Експортувати завдання</span>
+                        <span class="settings-item-value">JSON</span>
+                    </button>
+                    <button class="settings-item" id="btn-import-tasks">
+                        <span class="settings-item-icon">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                        </span>
+                        <span class="settings-item-label">Імпортувати завдання</span>
+                        <span class="settings-item-value">JSON</span>
+                    </button>
+                </div>
+
+                <!-- About -->
+                <div class="settings-section">
+                    <span class="settings-section-title">Про програму</span>
+                    <div class="settings-about">
+                        <div class="settings-about-name">Bento Tasks</div>
+                        <div class="settings-about-version">Версія <span id="app-version">—</span></div>
+                        <div class="settings-about-hint">Локальний менеджер справ у браузері</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Parking Lot Drawer (Slide-out menu for deferred tasks) -->
+    <div class="drawer-overlay" id="drawer-overlay"></div>
+    <div class="drawer" id="parking-lot-drawer">
+        <div class="drawer-header">
+            <h3 class="drawer-title">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                Відкладені справи (Parking Lot)
+            </h3>
+            <button class="btn-close-drawer" id="btn-close-drawer">×</button>
+        </div>
+        
+        <div class="drawer-content" id="parking-lot-list">
+            <!-- Deferred Tasks dynamically populated by JS -->
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
